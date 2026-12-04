@@ -167,10 +167,23 @@ public class CanteenStorage {
             return;
         }
         int itemId = current.get(index).getItemId();
-        String sql = "DELETE FROM menu_items WHERE item_id = ?";
-        try (Connection conn = getConnection(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, itemId);
-            pstmt.executeUpdate();
+        String deleteMenuSql = "DELETE FROM menu_items WHERE item_id = ?";
+        String deleteEmptyOrdersSql = "DELETE FROM orders WHERE NOT EXISTS (SELECT 1 FROM order_items WHERE order_items.order_id = orders.order_id)";
+        String updateTotalsSql = "UPDATE orders SET total_price = COALESCE((SELECT SUM(subtotal) FROM order_items WHERE order_items.order_id = orders.order_id), 0)";
+
+        try (Connection conn = getConnection()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement pstmt = conn.prepareStatement(deleteMenuSql);
+                 Statement cleanupStmt = conn.createStatement()) {
+                pstmt.setInt(1, itemId);
+                pstmt.executeUpdate();
+                cleanupStmt.executeUpdate(deleteEmptyOrdersSql);
+                cleanupStmt.executeUpdate(updateTotalsSql);
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -274,6 +287,8 @@ public class CanteenStorage {
     public static List<Order> getOrders() {
         init();
         List<Order> orderList = new ArrayList<>();
+        String deleteEmptyOrdersSql = "DELETE FROM orders WHERE NOT EXISTS (SELECT 1 FROM order_items WHERE order_items.order_id = orders.order_id)";
+        String updateTotalsSql = "UPDATE orders SET total_price = COALESCE((SELECT SUM(subtotal) FROM order_items WHERE order_items.order_id = orders.order_id), 0)";
         String orderSql = "SELECT order_id, order_date, status, total_price FROM orders ORDER BY rowid ASC";
         String itemsSql = """
             SELECT oi.quantity, oi.subtotal, mi.item_id, mi.name, mi.category, mi.price, mi.is_available
@@ -283,32 +298,39 @@ public class CanteenStorage {
             """;
 
         try (Connection conn = getConnection();
-             Statement orderStmt = conn.createStatement();
-             ResultSet rsOrders = orderStmt.executeQuery(orderSql);
-             PreparedStatement itemStmt = conn.prepareStatement(itemsSql)) {
+             Statement cleanupStmt = conn.createStatement()) {
+            cleanupStmt.executeUpdate(deleteEmptyOrdersSql);
+            cleanupStmt.executeUpdate(updateTotalsSql);
 
-            while (rsOrders.next()) {
-                String orderId = rsOrders.getString("order_id");
-                String orderDate = rsOrders.getString("order_date");
-                String status = rsOrders.getString("status");
-                double totalPrice = rsOrders.getDouble("total_price");
+            try (Statement orderStmt = conn.createStatement();
+                 ResultSet rsOrders = orderStmt.executeQuery(orderSql);
+                 PreparedStatement itemStmt = conn.prepareStatement(itemsSql)) {
 
-                List<OrderItem> loadedItems = new ArrayList<>();
-                itemStmt.setString(1, orderId);
-                try (ResultSet rsItems = itemStmt.executeQuery()) {
-                    while (rsItems.next()) {
-                        MenuItem menuItem = new MenuItem(
-                            rsItems.getInt("item_id"),
-                            rsItems.getString("name"),
-                            rsItems.getString("category"),
-                            rsItems.getDouble("price"),
-                            rsItems.getInt("is_available") == 1
-                        );
-                        loadedItems.add(new OrderItem(menuItem, rsItems.getInt("quantity")));
+                while (rsOrders.next()) {
+                    String orderId = rsOrders.getString("order_id");
+                    String orderDate = rsOrders.getString("order_date");
+                    String status = rsOrders.getString("status");
+                    double totalPrice = rsOrders.getDouble("total_price");
+
+                    List<OrderItem> loadedItems = new ArrayList<>();
+                    itemStmt.setString(1, orderId);
+                    try (ResultSet rsItems = itemStmt.executeQuery()) {
+                        while (rsItems.next()) {
+                            MenuItem menuItem = new MenuItem(
+                                rsItems.getInt("item_id"),
+                                rsItems.getString("name"),
+                                rsItems.getString("category"),
+                                rsItems.getDouble("price"),
+                                rsItems.getInt("is_available") == 1
+                            );
+                            loadedItems.add(new OrderItem(menuItem, rsItems.getInt("quantity")));
+                        }
+                    }
+
+                    if (!loadedItems.isEmpty()) {
+                        orderList.add(new Order(orderId, orderDate, status, totalPrice, loadedItems));
                     }
                 }
-
-                orderList.add(new Order(orderId, orderDate, status, totalPrice, loadedItems));
             }
         } catch (SQLException e) {
             e.printStackTrace();

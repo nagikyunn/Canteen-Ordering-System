@@ -77,8 +77,8 @@ public class AdminView extends JFrame {
 
     public AdminView() {
         setTitle("Admin Dashboard - Canteen Ordering System");
-        setSize(900, 560);
-        setMinimumSize(new Dimension(840, 520));
+        setSize(900, 580);
+        setMinimumSize(new Dimension(840, 540));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         getContentPane().setBackground(BG_MAIN);
@@ -243,7 +243,7 @@ public class AdminView extends JFrame {
         scrollPane.getViewport().setBackground(BG_CARD);
         panel.add(scrollPane, BorderLayout.CENTER);
 
-        JPanel bottomControls = new JPanel(new BorderLayout(10, 8));
+        JPanel bottomControls = new JPanel(new BorderLayout(0, 8));
         bottomControls.setBackground(ROW_ALT);
         bottomControls.setBorder(new CompoundBorder(
             new LineBorder(BORDER_LIGHT, 1, true),
@@ -253,7 +253,7 @@ public class AdminView extends JFrame {
         JPanel addPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         addPanel.setOpaque(false);
 
-        nameField = new JTextField(14);
+        nameField = new JTextField(18);
         styleTextField(nameField);
 
         categoryBox = new JComboBox<>(new String[]{"Meals", "Snacks", "Drinks"});
@@ -261,7 +261,7 @@ public class AdminView extends JFrame {
         categoryBox.setBackground(Color.WHITE);
         categoryBox.setForeground(TEXT_DARK);
 
-        priceField = new JTextField(6);
+        priceField = new JTextField(8);
         styleTextField(priceField);
 
         addBtn = new JButton("Add Item");
@@ -277,6 +277,11 @@ public class AdminView extends JFrame {
 
         JPanel editPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         editPanel.setOpaque(false);
+        editPanel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER_LIGHT),
+            new EmptyBorder(8, 0, 0, 0)
+        ));
+
         toggleBtn = new JButton("Toggle Availability");
         deleteBtn = new JButton("Delete Selected");
 
@@ -286,8 +291,8 @@ public class AdminView extends JFrame {
         editPanel.add(toggleBtn);
         editPanel.add(deleteBtn);
 
-        bottomControls.add(addPanel, BorderLayout.WEST);
-        bottomControls.add(editPanel, BorderLayout.EAST);
+        bottomControls.add(addPanel, BorderLayout.NORTH);
+        bottomControls.add(editPanel, BorderLayout.SOUTH);
         panel.add(bottomControls, BorderLayout.SOUTH);
 
         return panel;
