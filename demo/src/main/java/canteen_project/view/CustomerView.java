@@ -1,5 +1,6 @@
 package canteen_project.view;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -7,11 +8,17 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -63,8 +70,8 @@ public class CustomerView extends JFrame {
 
     public CustomerView() {
         setTitle("Customer Menu - Canteen Ordering System");
-        setSize(900, 560);
-        setMinimumSize(new Dimension(840, 520));
+        setSize(920, 575);
+        setMinimumSize(new Dimension(850, 530));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         getContentPane().setBackground(BG_MAIN);
@@ -73,6 +80,11 @@ public class CustomerView extends JFrame {
         JPanel bannerPanel = new JPanel(new BorderLayout());
         bannerPanel.setBackground(PRIMARY_NAVY);
         bannerPanel.setBorder(new EmptyBorder(14, 20, 14, 20));
+
+        JPanel brandRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        brandRow.setOpaque(false);
+
+        JLabel bannerIcon = new JLabel(createVectorIcon("CANTEEN", 36, Color.WHITE));
 
         JPanel titleStack = new JPanel();
         titleStack.setLayout(new BoxLayout(titleStack, BoxLayout.Y_AXIS));
@@ -90,7 +102,10 @@ public class CustomerView extends JFrame {
         titleStack.add(Box.createVerticalStrut(3));
         titleStack.add(subtitleLabel);
 
-        bannerPanel.add(titleStack, BorderLayout.WEST);
+        brandRow.add(bannerIcon);
+        brandRow.add(titleStack);
+
+        bannerPanel.add(brandRow, BorderLayout.WEST);
         add(bannerPanel, BorderLayout.NORTH);
 
         JPanel centerPanel = new JPanel(new GridLayout(1, 2, 16, 0));
@@ -104,7 +119,8 @@ public class CustomerView extends JFrame {
             new EmptyBorder(12, 12, 12, 12)
         ));
 
-        JLabel menuSectionLabel = new JLabel("Available Menu Items");
+        JLabel menuSectionLabel = new JLabel("Available Menu Items", createVectorIcon("MENU", 16, PRIMARY_NAVY), SwingConstants.LEFT);
+        menuSectionLabel.setIconTextGap(8);
         menuSectionLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
         menuSectionLabel.setForeground(TEXT_DARK);
         leftCard.add(menuSectionLabel, BorderLayout.NORTH);
@@ -122,7 +138,7 @@ public class CustomerView extends JFrame {
         styleTable(menuTable, true);
         menuTable.getColumnModel().getColumn(0).setPreferredWidth(42);
         menuTable.getColumnModel().getColumn(1).setPreferredWidth(185);
-        menuTable.getColumnModel().getColumn(2).setPreferredWidth(80);
+        menuTable.getColumnModel().getColumn(2).setPreferredWidth(85);
         menuTable.getColumnModel().getColumn(3).setPreferredWidth(90);
 
         JScrollPane menuScroll = new JScrollPane(menuTable);
@@ -142,7 +158,7 @@ public class CustomerView extends JFrame {
         quantityField.setHorizontalAlignment(SwingConstants.CENTER);
 
         addToOrderBtn = new JButton("Add to Order");
-        styleButton(addToOrderBtn, BTN_BLUE, Color.WHITE);
+        styleButton(addToOrderBtn, BTN_BLUE, Color.WHITE, createVectorIcon("PLUS", 15, Color.WHITE));
 
         addCartPanel.add(createFieldLabel("Quantity:"));
         addCartPanel.add(quantityField);
@@ -156,7 +172,8 @@ public class CustomerView extends JFrame {
             new EmptyBorder(12, 12, 12, 12)
         ));
 
-        JLabel cartSectionLabel = new JLabel("Current Order Summary");
+        JLabel cartSectionLabel = new JLabel("Current Order Summary", createVectorIcon("BAG", 16, PRIMARY_NAVY), SwingConstants.LEFT);
+        cartSectionLabel.setIconTextGap(8);
         cartSectionLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
         cartSectionLabel.setForeground(TEXT_DARK);
         rightCard.add(cartSectionLabel, BorderLayout.NORTH);
@@ -189,7 +206,7 @@ public class CustomerView extends JFrame {
         ));
 
         removeItemBtn = new JButton("Remove Selected");
-        styleButton(removeItemBtn, BTN_RED, Color.WHITE);
+        styleButton(removeItemBtn, BTN_RED, Color.WHITE, createVectorIcon("TRASH", 15, Color.WHITE));
 
         totalLabel = new JLabel("Total Price: PHP 0.00", SwingConstants.RIGHT);
         totalLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
@@ -213,15 +230,15 @@ public class CustomerView extends JFrame {
         JPanel leftBottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         leftBottom.setOpaque(false);
         backBtn = new JButton("Back to Login");
-        styleButton(backBtn, BTN_SLATE, Color.WHITE);
+        styleButton(backBtn, BTN_SLATE, Color.WHITE, createVectorIcon("BACK", 15, Color.WHITE));
         leftBottom.add(backBtn);
 
         JPanel rightBottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         rightBottom.setOpaque(false);
         viewStatusBtn = new JButton("Check Order Status");
         placeOrderBtn = new JButton("Place Order");
-        styleButton(viewStatusBtn, BTN_AMBER, Color.WHITE);
-        styleButton(placeOrderBtn, BTN_GREEN, Color.WHITE);
+        styleButton(viewStatusBtn, BTN_AMBER, Color.WHITE, createVectorIcon("CLOCK", 15, Color.WHITE));
+        styleButton(placeOrderBtn, BTN_GREEN, Color.WHITE, createVectorIcon("CHECK", 15, Color.WHITE));
 
         rightBottom.add(viewStatusBtn);
         rightBottom.add(placeOrderBtn);
@@ -248,22 +265,37 @@ public class CustomerView extends JFrame {
         ));
     }
 
-    private void styleButton(JButton button, Color bgColor, Color fgColor) {
+    private void styleButton(JButton button, Color bgColor, Color fgColor, Icon icon) {
+        Color hoverColor = bgColor.darker();
         button.setBackground(bgColor);
         button.setForeground(fgColor);
         button.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        button.setIcon(icon);
+        button.setIconTextGap(7);
         button.setFocusPainted(false);
         button.setBorderPainted(false);
         button.setContentAreaFilled(true);
         button.setOpaque(true);
         button.setCursor(new Cursor(Cursor.HAND_CURSOR));
         button.setBorder(new EmptyBorder(8, 14, 8, 14));
+
+        button.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                button.setBackground(hoverColor);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                button.setBackground(bgColor);
+            }
+        });
     }
 
     private void styleTable(JTable table, boolean isMenuTable) {
         table.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         table.setForeground(TEXT_DARK);
-        table.setRowHeight(30);
+        table.setRowHeight(32);
         table.setShowHorizontalLines(true);
         table.setShowVerticalLines(false);
         table.setGridColor(new Color(226, 232, 240));
@@ -281,6 +313,7 @@ public class CustomerView extends JFrame {
 
         DefaultTableCellRenderer cellRenderer = new DefaultTableCellRenderer() {
             private static final long serialVersionUID = 1L;
+            private boolean drawCategoryPill = false;
 
             @Override
             public Component getTableCellRendererComponent(
@@ -290,6 +323,7 @@ public class CustomerView extends JFrame {
                     tbl, value, isSelected, hasFocus, row, column
                 );
                 cell.setBorder(new EmptyBorder(0, 10, 0, 10));
+                drawCategoryPill = false;
 
                 if (!isSelected) {
                     cell.setBackground(row % 2 == 0 ? BG_CARD : ROW_ALT);
@@ -299,8 +333,13 @@ public class CustomerView extends JFrame {
                 cell.setForeground(TEXT_DARK);
 
                 if (isMenuTable) {
-                    if (column == 0 || column == 2) {
+                    if (column == 0) {
                         cell.setHorizontalAlignment(SwingConstants.CENTER);
+                    } else if (column == 2) {
+                        cell.setHorizontalAlignment(SwingConstants.CENTER);
+                        cell.setFont(new Font("Segoe UI", Font.BOLD, 11));
+                        cell.setForeground(new Color(51, 65, 85));
+                        drawCategoryPill = true;
                     } else if (column == 3) {
                         cell.setHorizontalAlignment(SwingConstants.RIGHT);
                     } else {
@@ -318,11 +357,95 @@ public class CustomerView extends JFrame {
 
                 return cell;
             }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (drawCategoryPill) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(getBackground());
+                    g2.fillRect(0, 0, getWidth(), getHeight());
+                    int pillW = Math.min(getWidth() - 14, 70);
+                    int pillH = 20;
+                    int px = (getWidth() - pillW) / 2;
+                    int py = (getHeight() - pillH) / 2;
+                    g2.setColor(new Color(226, 232, 240));
+                    g2.fillRoundRect(px, py, pillW, pillH, 10, 10);
+                    g2.dispose();
+                    setOpaque(false);
+                    super.paintComponent(g);
+                    setOpaque(true);
+                } else {
+                    super.paintComponent(g);
+                }
+            }
         };
 
         for (int i = 0; i < table.getColumnCount(); i++) {
             table.getColumnModel().getColumn(i).setCellRenderer(cellRenderer);
         }
+    }
+
+    private Icon createVectorIcon(String type, int size, Color color) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.translate(x, y);
+                g2.setColor(color);
+                g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+                if ("CANTEEN".equals(type)) {
+                    g2.setColor(new Color(255, 255, 255, 36));
+                    g2.fillRoundRect(0, 0, size, size, 12, 12);
+                    g2.setColor(color);
+                    g2.fillOval(size / 2 - 2, 7, 4, 4);
+                    g2.drawArc(7, 10, size - 14, size - 12, 0, 180);
+                    g2.drawLine(6, size - 10, size - 6, size - 10);
+                } else if ("MENU".equals(type)) {
+                    g2.drawRoundRect(2, 2, 5, 5, 1, 1);
+                    g2.drawRoundRect(9, 2, 5, 5, 1, 1);
+                    g2.drawRoundRect(2, 9, 5, 5, 1, 1);
+                    g2.drawRoundRect(9, 9, 5, 5, 1, 1);
+                } else if ("BAG".equals(type)) {
+                    g2.drawRoundRect(3, 5, 10, 9, 2, 2);
+                    g2.drawArc(5, 2, 6, 5, 0, 180);
+                } else if ("PLUS".equals(type)) {
+                    g2.drawLine(8, 3, 8, 12);
+                    g2.drawLine(3, 8, 12, 8);
+                } else if ("TRASH".equals(type)) {
+                    g2.drawLine(3, 4, 12, 4);
+                    g2.drawLine(6, 2, 9, 2);
+                    g2.drawRoundRect(4, 4, 7, 9, 1, 1);
+                    g2.drawLine(6, 7, 6, 10);
+                    g2.drawLine(9, 7, 9, 10);
+                } else if ("BACK".equals(type)) {
+                    g2.drawLine(12, 8, 4, 8);
+                    g2.drawLine(7, 4, 3, 8);
+                    g2.drawLine(7, 12, 3, 8);
+                } else if ("CLOCK".equals(type)) {
+                    g2.drawOval(2, 2, 11, 11);
+                    g2.drawLine(7, 5, 7, 8);
+                    g2.drawLine(7, 8, 10, 9);
+                } else if ("CHECK".equals(type)) {
+                    g2.drawLine(3, 8, 6, 11);
+                    g2.drawLine(6, 11, 13, 4);
+                }
+
+                g2.dispose();
+            }
+
+            @Override
+            public int getIconWidth() {
+                return size;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return size;
+            }
+        };
     }
 
     public DefaultTableModel getMenuModel() {

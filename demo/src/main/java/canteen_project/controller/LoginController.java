@@ -1,5 +1,9 @@
 package canteen_project.controller;
 
+import canteen_project.model.CanteenStaff;
+import canteen_project.model.CanteenStorage;
+import canteen_project.model.Customer;
+import canteen_project.model.User;
 import canteen_project.view.AdminView;
 import canteen_project.view.CustomerView;
 import canteen_project.view.LoginView;
@@ -21,17 +25,24 @@ public class LoginController {
         String username = view.getUsername();
         String password = view.getPassword();
 
-        if (username.equals("admin") && password.equals("admin123")) {
+        if (username.isEmpty() || password.isEmpty()) {
+            view.setStatusMessage("Please enter both username and password.");
+            return;
+        }
+
+        User authenticatedUser = CanteenStorage.authenticateUser(username, password);
+
+        if (authenticatedUser instanceof CanteenStaff) {
             view.setStatusMessage("");
             AdminView adminView = new AdminView();
-            new AdminController(adminView, username);
+            new AdminController(adminView, authenticatedUser.getName());
             adminView.setVisible(true);
             view.dispose();
-        } else if (username.equals("customer") && password.equals("cust123")) {
+        } else if (authenticatedUser instanceof Customer || (username.equals("customer") && password.equals("cust123"))) {
             view.setStatusMessage("");
             openCustomerView();
         } else {
-            view.setStatusMessage("Login Failed, Try again!");
+            view.setStatusMessage("Invalid username or password. Please try again.");
         }
     }
 

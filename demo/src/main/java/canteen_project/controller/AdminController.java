@@ -76,7 +76,7 @@ public class AdminController {
     private void updateSelectedOrderStatus(String newStatus) {
         int selectedRow = view.getOrdersTable().getSelectedRow();
         if (selectedRow < 0) {
-            JOptionPane.showMessageDialog(view, "Select an order first.");
+            JOptionPane.showMessageDialog(view, "Select an order first.", "No Order Selected", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -84,12 +84,12 @@ public class AdminController {
         String currentStatus = (String) view.getOrdersModel().getValueAt(selectedRow, 4);
 
         if ("Completed".equalsIgnoreCase(currentStatus)) {
-            JOptionPane.showMessageDialog(view, "This order is already Completed and cannot be updated.");
+            JOptionPane.showMessageDialog(view, "This order is already Completed and cannot be updated.", "Order Locked", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
         if ("Ready".equalsIgnoreCase(currentStatus) && !"Completed".equalsIgnoreCase(newStatus)) {
-            JOptionPane.showMessageDialog(view, "Order is already Ready. You can only mark it as Completed.");
+            JOptionPane.showMessageDialog(view, "Order is already Ready. You can only mark it as Completed.", "Invalid Transition", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -103,14 +103,14 @@ public class AdminController {
         String priceText = view.getPriceField().getText().trim();
 
         if (name.isEmpty() || priceText.isEmpty()) {
-            JOptionPane.showMessageDialog(view, "Enter both item name and price.");
+            JOptionPane.showMessageDialog(view, "Enter both item name and price.", "Missing Fields", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
         try {
             double price = Double.parseDouble(priceText);
             if (price <= 0) {
-                JOptionPane.showMessageDialog(view, "Price must be greater than zero.");
+                JOptionPane.showMessageDialog(view, "Price must be greater than zero.", "Invalid Price", JOptionPane.WARNING_MESSAGE);
                 return;
             }
             int newId = CanteenStorage.getNextMenuId();
@@ -119,14 +119,14 @@ public class AdminController {
             view.getNameField().setText("");
             view.getPriceField().setText("");
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(view, "Enter a valid numeric price.");
+            JOptionPane.showMessageDialog(view, "Enter a valid numeric price.", "Invalid Price", JOptionPane.WARNING_MESSAGE);
         }
     }
 
     private void toggleAvailability() {
         int row = view.getMenuTable().getSelectedRow();
         if (row < 0) {
-            JOptionPane.showMessageDialog(view, "Select a menu item first.");
+            JOptionPane.showMessageDialog(view, "Select a menu item first.", "No Item Selected", JOptionPane.WARNING_MESSAGE);
             return;
         }
         staff.toggleMenuAvailability(row);
@@ -136,11 +136,24 @@ public class AdminController {
     private void deleteMenuItem() {
         int row = view.getMenuTable().getSelectedRow();
         if (row < 0) {
-            JOptionPane.showMessageDialog(view, "Select a menu item first.");
+            JOptionPane.showMessageDialog(view, "Select a menu item first.", "No Item Selected", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        staff.removeMenuItem(row);
-        refreshMenuTable();
+
+        String itemName = (String) view.getMenuModel().getValueAt(row, 1);
+        int confirm = JOptionPane.showConfirmDialog(
+            view,
+            "Delete \"" + itemName + "\" from the menu?",
+            "Confirm Delete",
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.WARNING_MESSAGE
+        );
+
+        if (confirm == JOptionPane.YES_OPTION) {
+            staff.removeMenuItem(row);
+            refreshMenuTable();
+            refreshOrdersTable();
+        }
     }
 
     private void logout() {
