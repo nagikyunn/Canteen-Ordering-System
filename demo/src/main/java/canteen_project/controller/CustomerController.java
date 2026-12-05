@@ -75,12 +75,13 @@ public class CustomerController {
                 });
             }
         }
+        view.setMenuCards(availableItems);
     }
 
     private void addSelectedToCart() {
-        int selectedRow = view.getMenuTable().getSelectedRow();
-        if (selectedRow < 0) {
-            JOptionPane.showMessageDialog(view, "Select a menu item first.", "No Item Selected", JOptionPane.WARNING_MESSAGE);
+        int selectedIndex = view.getSelectedMenuIndex();
+        if (selectedIndex < 0 || selectedIndex >= availableItems.size()) {
+            JOptionPane.showMessageDialog(view, "Click a meal card first to select it.", "No Item Selected", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -96,7 +97,7 @@ public class CustomerController {
             return;
         }
 
-        MenuItem selectedMenu = availableItems.get(selectedRow);
+        MenuItem selectedMenu = availableItems.get(selectedIndex);
         boolean found = false;
         for (int i = 0; i < cartItems.size(); i++) {
             OrderItem existing = cartItems.get(i);
@@ -118,7 +119,7 @@ public class CustomerController {
     private void removeSelectedFromCart() {
         int selectedRow = view.getCartTable().getSelectedRow();
         if (selectedRow < 0) {
-            JOptionPane.showMessageDialog(view, "Select an item in your order to remove.", "No Item Selected", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(view, "Select an item in your order summary to remove.", "No Item Selected", JOptionPane.WARNING_MESSAGE);
             return;
         }
         cartItems.remove(selectedRow);

@@ -43,7 +43,8 @@ public class CanteenStorage {
                 name TEXT NOT NULL,
                 category TEXT NOT NULL,
                 price REAL NOT NULL,
-                is_available INTEGER NOT NULL DEFAULT 1
+                is_available INTEGER NOT NULL DEFAULT 1,
+                image_path TEXT DEFAULT ''
             );
             """;
 
@@ -76,6 +77,11 @@ public class CanteenStorage {
             stmt.execute(createOrders);
             stmt.execute(createOrderItems);
 
+            try {
+                stmt.execute("ALTER TABLE menu_items ADD COLUMN image_path TEXT DEFAULT '';");
+            } catch (SQLException ignored) {
+            }
+
             try (ResultSet rsUsers = stmt.executeQuery("SELECT COUNT(*) FROM users")) {
                 if (rsUsers.next() && rsUsers.getInt(1) == 0) {
                     stmt.executeUpdate("""
@@ -88,11 +94,11 @@ public class CanteenStorage {
             try (ResultSet rsMenu = stmt.executeQuery("SELECT COUNT(*) FROM menu_items")) {
                 if (rsMenu.next() && rsMenu.getInt(1) == 0) {
                     stmt.executeUpdate("""
-                        INSERT INTO menu_items (name, category, price, is_available) VALUES
-                        ('Chicken Adobo with Rice', 'Meals', 65.00, 1),
-                        ('Pork Sisig with Rice', 'Meals', 70.00, 1),
-                        ('Pancit Canton', 'Snacks', 35.00, 1),
-                        ('Bottled Water', 'Drinks', 20.00, 1);
+                        INSERT INTO menu_items (name, category, price, is_available, image_path) VALUES
+                        ('Chicken Adobo with Rice', 'Meals', 65.00, 1, ''),
+                        ('Pork Sisig with Rice', 'Meals', 70.00, 1, ''),
+                        ('Pancit Canton', 'Snacks', 35.00, 1, ''),
+                        ('Bottled Water', 'Drinks', 20.00, 1, '');
                         """);
                 }
             }
@@ -127,7 +133,7 @@ public class CanteenStorage {
     public static List<MenuItem> getMenuItems() {
         init();
         List<MenuItem> items = new ArrayList<>();
-        String sql = "SELECT item_id, name, category, price, is_available FROM menu_items ORDER BY item_id ASC";
+        String sql = "SELECT item_id, name, category, price, is_available, image_path FROM menu_items ORDER BY item_id ASC";
         try (Connection conn = getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
@@ -137,7 +143,8 @@ public class CanteenStorage {
                     rs.getString("name"),
                     rs.getString("category"),
                     rs.getDouble("price"),
-                    rs.getInt("is_available") == 1
+                    rs.getInt("is_available") == 1,
+                    rs.getString("image_path")
                 ));
             }
         } catch (SQLException e) {
@@ -148,12 +155,30 @@ public class CanteenStorage {
 
     public static void addMenuItem(MenuItem item) {
         init();
-        String sql = "INSERT INTO menu_items (name, category, price, is_available) VALUES (?, ?, ?, ?)";
+        String sql = "INSERT INTO menu_items (name, category, price, is_available, image_path) VALUES (?, ?, ?, ?, ?)";
         try (Connection conn = getConnection(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, item.getName());
             pstmt.setString(2, item.getCategory());
             pstmt.setDouble(3, item.getPrice());
             pstmt.setInt(4, item.isAvailable() ? 1 : 0);
+            pstmt.setString(5, item.getImagePath());
+            pstmt.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    public static void updateMenuItemImage(int index, String imagePath) {
+        init();
+        List<MenuItem> current = getMenuItems();
+        if (index < 0 || index >= current.size()) {
+            return;
+        }
+        int itemId = current.get(index).getItemId();
+        String sql = "UPDATE menu_items SET image_path = ? WHERE item_id = ?";
+        try (Connection conn = getConnection(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, imagePath == null ? "" : imagePath);
+            pstmt.setInt(2, itemId);
             pstmt.executeUpdate();
         } catch (SQLException e) {
             e.printStackTrace();
@@ -291,7 +316,7 @@ public class CanteenStorage {
         String updateTotalsSql = "UPDATE orders SET total_price = COALESCE((SELECT SUM(subtotal) FROM order_items WHERE order_items.order_id = orders.order_id), 0)";
         String orderSql = "SELECT order_id, order_date, status, total_price FROM orders ORDER BY rowid ASC";
         String itemsSql = """
-            SELECT oi.quantity, oi.subtotal, mi.item_id, mi.name, mi.category, mi.price, mi.is_available
+            SELECT oi.quantity, oi.subtotal, mi.item_id, mi.name, mi.category, mi.price, mi.is_available, mi.image_path
             FROM order_items oi
             JOIN menu_items mi ON oi.item_id = mi.item_id
             WHERE oi.order_id = ?
@@ -321,7 +346,8 @@ public class CanteenStorage {
                                 rsItems.getString("name"),
                                 rsItems.getString("category"),
                                 rsItems.getDouble("price"),
-                                rsItems.getInt("is_available") == 1
+                                rsItems.getInt("is_available") == 1,
+                                rsItems.getString("image_path")
                             );
                             loadedItems.add(new OrderItem(menuItem, rsItems.getInt("quantity")));
                         }

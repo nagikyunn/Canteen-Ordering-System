@@ -9,21 +9,30 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Image;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
+import java.io.File;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -49,10 +58,7 @@ public class AdminView extends JFrame {
     private static final Color ROW_ALT = new Color(248, 250, 252);
     private static final Color ROW_SELECT = new Color(219, 234, 254);
 
-    private static final Color BTN_SLATE = new Color(100, 116, 139);
     private static final Color BTN_BLUE = new Color(37, 99, 235);
-    private static final Color BTN_AMBER = new Color(217, 119, 6);
-    private static final Color BTN_TEAL = new Color(13, 148, 136);
     private static final Color BTN_GREEN = new Color(22, 163, 74);
     private static final Color BTN_RED = new Color(220, 38, 38);
     private static final Color TAB_INACTIVE_BG = new Color(226, 232, 240);
@@ -68,24 +74,22 @@ public class AdminView extends JFrame {
     private DefaultTableModel ordersModel;
     private JTable ordersTable;
     private JButton refreshBtn;
-    private JButton pendingBtn;
-    private JButton preparingBtn;
-    private JButton readyBtn;
-    private JButton completedBtn;
 
     private DefaultTableModel menuModel;
     private JTable menuTable;
     private JTextField nameField;
     private JComboBox<String> categoryBox;
     private JTextField priceField;
+    private JButton choosePhotoBtn;
+    private JLabel photoFileLabel;
     private JButton addBtn;
-    private JButton toggleBtn;
+    private JButton updatePhotoBtn;
     private JButton deleteBtn;
 
     public AdminView() {
         setTitle("Admin Dashboard - Canteen Ordering System");
-        setSize(920, 595);
-        setMinimumSize(new Dimension(850, 550));
+        setSize(950, 610);
+        setMinimumSize(new Dimension(880, 560));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         getContentPane().setBackground(BG_MAIN);
@@ -181,12 +185,36 @@ public class AdminView extends JFrame {
         };
 
         ordersTable = new JTable(ordersModel);
-        styleTable(ordersTable, true);
+        styleOrdersTable(ordersTable);
         ordersTable.getColumnModel().getColumn(0).setPreferredWidth(90);
-        ordersTable.getColumnModel().getColumn(1).setPreferredWidth(280);
-        ordersTable.getColumnModel().getColumn(2).setPreferredWidth(80);
+        ordersTable.getColumnModel().getColumn(1).setPreferredWidth(290);
+        ordersTable.getColumnModel().getColumn(2).setPreferredWidth(75);
         ordersTable.getColumnModel().getColumn(3).setPreferredWidth(120);
-        ordersTable.getColumnModel().getColumn(4).setPreferredWidth(120);
+        ordersTable.getColumnModel().getColumn(4).setPreferredWidth(135);
+
+        ordersTable.addMouseMotionListener(new MouseMotionAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                int col = ordersTable.columnAtPoint(e.getPoint());
+                int row = ordersTable.rowAtPoint(e.getPoint());
+                ordersTable.setCursor(row >= 0 && col == 4
+                    ? new Cursor(Cursor.HAND_CURSOR)
+                    : Cursor.getDefaultCursor());
+            }
+        });
+
+        ordersTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                Point pt = e.getPoint();
+                int row = ordersTable.rowAtPoint(pt);
+                int col = ordersTable.columnAtPoint(pt);
+                if (row >= 0 && col == 4) {
+                    ordersTable.setRowSelectionInterval(row, row);
+                    showStatusPopup(row, col);
+                }
+            }
+        });
 
         JScrollPane scrollPane = new JScrollPane(ordersTable);
         scrollPane.setBorder(new LineBorder(BORDER_LIGHT, 1));
@@ -203,28 +231,76 @@ public class AdminView extends JFrame {
         styleButton(refreshBtn, BTN_BLUE, Color.WHITE, createVectorIcon("REFRESH", 15, Color.WHITE));
         leftActions.add(refreshBtn);
 
-        JPanel rightActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        rightActions.setOpaque(false);
-        pendingBtn = new JButton("Mark Pending");
-        preparingBtn = new JButton("Mark Preparing");
-        readyBtn = new JButton("Mark Ready");
-        completedBtn = new JButton("Mark Completed");
-
-        styleButton(pendingBtn, BTN_SLATE, Color.WHITE, createVectorIcon("CLOCK", 15, Color.WHITE));
-        styleButton(preparingBtn, BTN_AMBER, Color.WHITE, createVectorIcon("PREPARING", 15, Color.WHITE));
-        styleButton(readyBtn, BTN_TEAL, Color.WHITE, createVectorIcon("BELL", 15, Color.WHITE));
-        styleButton(completedBtn, BTN_GREEN, Color.WHITE, createVectorIcon("CHECK", 15, Color.WHITE));
-
-        rightActions.add(pendingBtn);
-        rightActions.add(preparingBtn);
-        rightActions.add(readyBtn);
-        rightActions.add(completedBtn);
+        JLabel hintLabel = new JLabel("Tip: Click any Order Status pill to change status");
+        hintLabel.setFont(new Font("Segoe UI", Font.ITALIC, 12));
+        hintLabel.setForeground(TEXT_MUTED);
 
         statusBar.add(leftActions, BorderLayout.WEST);
-        statusBar.add(rightActions, BorderLayout.EAST);
+        statusBar.add(hintLabel, BorderLayout.EAST);
         panel.add(statusBar, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    private void showStatusPopup(int row, int col) {
+        JPopupMenu popup = new JPopupMenu();
+        popup.setBackground(Color.WHITE);
+        popup.setBorder(new CompoundBorder(
+            new LineBorder(BORDER_LIGHT, 1, true),
+            new EmptyBorder(4, 4, 4, 4)
+        ));
+
+        String[] statuses = {"Pending", "Preparing", "Ready", "Completed"};
+        for (String status : statuses) {
+            JMenuItem item = new JMenuItem(status, createStatusDotIcon(getStatusColor(status)));
+            item.setFont(new Font("Segoe UI", Font.BOLD, 12));
+            item.setForeground(TEXT_DARK);
+            item.setBackground(Color.WHITE);
+            item.setIconTextGap(8);
+            item.setBorder(new EmptyBorder(6, 10, 6, 16));
+            item.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            item.addActionListener(ev -> ordersModel.setValueAt(status, row, col));
+            popup.add(item);
+        }
+
+        Rectangle rect = ordersTable.getCellRect(row, col, true);
+        int x = rect.x + Math.max(0, (rect.width - 122) / 2);
+        int y = rect.y + rect.height - 4;
+        popup.show(ordersTable, x, y);
+    }
+
+    private Color getStatusColor(String status) {
+        if ("Preparing".equalsIgnoreCase(status)) {
+            return new Color(217, 119, 6);
+        } else if ("Ready".equalsIgnoreCase(status)) {
+            return new Color(13, 148, 136);
+        } else if ("Completed".equalsIgnoreCase(status)) {
+            return BTN_GREEN;
+        }
+        return new Color(100, 116, 139);
+    }
+
+    private Icon createStatusDotIcon(Color dotColor) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(dotColor);
+                g2.fillOval(x, y, 10, 10);
+                g2.dispose();
+            }
+
+            @Override
+            public int getIconWidth() {
+                return 10;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return 10;
+            }
+        };
     }
 
     private JPanel createMenuPanel() {
@@ -235,7 +311,7 @@ public class AdminView extends JFrame {
             new EmptyBorder(12, 12, 12, 12)
         ));
 
-        String[] columns = {"ID", "Menu Item", "Category", "Price (PHP)", "Available"};
+        String[] columns = {"ID", "Photo", "Menu Item", "Category", "Price (PHP)", "Available"};
         menuModel = new DefaultTableModel(columns, 0) {
             private static final long serialVersionUID = 1L;
 
@@ -246,12 +322,39 @@ public class AdminView extends JFrame {
         };
 
         menuTable = new JTable(menuModel);
-        styleTable(menuTable, false);
-        menuTable.getColumnModel().getColumn(0).setPreferredWidth(55);
-        menuTable.getColumnModel().getColumn(1).setPreferredWidth(260);
-        menuTable.getColumnModel().getColumn(2).setPreferredWidth(100);
-        menuTable.getColumnModel().getColumn(3).setPreferredWidth(105);
-        menuTable.getColumnModel().getColumn(4).setPreferredWidth(95);
+        styleMenuTable(menuTable);
+        menuTable.getColumnModel().getColumn(0).setPreferredWidth(50);
+        menuTable.getColumnModel().getColumn(1).setPreferredWidth(64);
+        menuTable.getColumnModel().getColumn(2).setPreferredWidth(240);
+        menuTable.getColumnModel().getColumn(3).setPreferredWidth(95);
+        menuTable.getColumnModel().getColumn(4).setPreferredWidth(105);
+        menuTable.getColumnModel().getColumn(5).setPreferredWidth(110);
+
+        menuTable.addMouseMotionListener(new MouseMotionAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                int col = menuTable.columnAtPoint(e.getPoint());
+                int row = menuTable.rowAtPoint(e.getPoint());
+                menuTable.setCursor(row >= 0 && col == 5
+                    ? new Cursor(Cursor.HAND_CURSOR)
+                    : Cursor.getDefaultCursor());
+            }
+        });
+
+        menuTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                Point pt = e.getPoint();
+                int row = menuTable.rowAtPoint(pt);
+                int col = menuTable.columnAtPoint(pt);
+                if (row >= 0 && col == 5) {
+                    menuTable.setRowSelectionInterval(row, row);
+                    String current = String.valueOf(menuModel.getValueAt(row, 5));
+                    String next = "Yes".equalsIgnoreCase(current) ? "No" : "Yes";
+                    menuModel.setValueAt(next, row, 5);
+                }
+            }
+        });
 
         JScrollPane scrollPane = new JScrollPane(menuTable);
         scrollPane.setBorder(new LineBorder(BORDER_LIGHT, 1));
@@ -268,7 +371,7 @@ public class AdminView extends JFrame {
         JPanel addPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         addPanel.setOpaque(false);
 
-        nameField = new JTextField(18);
+        nameField = new JTextField(14);
         styleTextField(nameField);
 
         categoryBox = new JComboBox<>(new String[]{"Meals", "Snacks", "Drinks"});
@@ -276,8 +379,15 @@ public class AdminView extends JFrame {
         categoryBox.setBackground(Color.WHITE);
         categoryBox.setForeground(TEXT_DARK);
 
-        priceField = new JTextField(8);
+        priceField = new JTextField(6);
         styleTextField(priceField);
+
+        choosePhotoBtn = new JButton("Add Photo");
+        styleButton(choosePhotoBtn, BTN_BLUE, Color.WHITE, createVectorIcon("CAMERA", 15, Color.WHITE));
+
+        photoFileLabel = new JLabel("No photo");
+        photoFileLabel.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        photoFileLabel.setForeground(TEXT_MUTED);
 
         addBtn = new JButton("Add Item");
         styleButton(addBtn, BTN_GREEN, Color.WHITE, createVectorIcon("PLUS", 15, Color.WHITE));
@@ -288,26 +398,38 @@ public class AdminView extends JFrame {
         addPanel.add(categoryBox);
         addPanel.add(createFieldLabel("Price:"));
         addPanel.add(priceField);
+        addPanel.add(choosePhotoBtn);
+        addPanel.add(photoFileLabel);
         addPanel.add(addBtn);
 
-        JPanel editPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        editPanel.setOpaque(false);
-        editPanel.setBorder(BorderFactory.createCompoundBorder(
+        JPanel editRow = new JPanel(new BorderLayout());
+        editRow.setOpaque(false);
+        editRow.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER_LIGHT),
             new EmptyBorder(8, 0, 0, 0)
         ));
 
-        toggleBtn = new JButton("Toggle Availability");
+        JLabel availHintLabel = new JLabel("Tip: Click any toggle switch to mark an item Yes or No");
+        availHintLabel.setFont(new Font("Segoe UI", Font.ITALIC, 12));
+        availHintLabel.setForeground(TEXT_MUTED);
+
+        JPanel editPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        editPanel.setOpaque(false);
+
+        updatePhotoBtn = new JButton("Change Photo");
         deleteBtn = new JButton("Delete Selected");
 
-        styleButton(toggleBtn, BTN_AMBER, Color.WHITE, createVectorIcon("TOGGLE", 15, Color.WHITE));
+        styleButton(updatePhotoBtn, BTN_BLUE, Color.WHITE, createVectorIcon("CAMERA", 15, Color.WHITE));
         styleButton(deleteBtn, BTN_RED, Color.WHITE, createVectorIcon("TRASH", 15, Color.WHITE));
 
-        editPanel.add(toggleBtn);
+        editPanel.add(updatePhotoBtn);
         editPanel.add(deleteBtn);
 
+        editRow.add(availHintLabel, BorderLayout.WEST);
+        editRow.add(editPanel, BorderLayout.EAST);
+
         bottomControls.add(addPanel, BorderLayout.NORTH);
-        bottomControls.add(editPanel, BorderLayout.SOUTH);
+        bottomControls.add(editRow, BorderLayout.SOUTH);
         panel.add(bottomControls, BorderLayout.SOUTH);
 
         return panel;
@@ -342,7 +464,7 @@ public class AdminView extends JFrame {
         button.setContentAreaFilled(true);
         button.setOpaque(true);
         button.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        button.setBorder(new EmptyBorder(8, 14, 8, 14));
+        button.setBorder(new EmptyBorder(8, 13, 8, 13));
 
         for (java.awt.event.MouseListener ml : button.getMouseListeners()) {
             if (ml instanceof HoverListener) {
@@ -374,10 +496,10 @@ public class AdminView extends JFrame {
         }
     }
 
-    private void styleTable(JTable table, boolean isOrdersTable) {
+    private void styleOrdersTable(JTable table) {
         table.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         table.setForeground(TEXT_DARK);
-        table.setRowHeight(32);
+        table.setRowHeight(36);
         table.setShowHorizontalLines(true);
         table.setShowVerticalLines(false);
         table.setGridColor(new Color(226, 232, 240));
@@ -396,6 +518,7 @@ public class AdminView extends JFrame {
         DefaultTableCellRenderer cellRenderer = new DefaultTableCellRenderer() {
             private static final long serialVersionUID = 1L;
             private Color pillFill = null;
+            private String statusLabel = "";
 
             @Override
             public Component getTableCellRendererComponent(
@@ -406,6 +529,7 @@ public class AdminView extends JFrame {
                 );
                 cell.setBorder(new EmptyBorder(0, 10, 0, 10));
                 pillFill = null;
+                statusLabel = "";
 
                 if (!isSelected) {
                     cell.setBackground(row % 2 == 0 ? BG_CARD : ROW_ALT);
@@ -415,39 +539,16 @@ public class AdminView extends JFrame {
                 cell.setFont(new Font("Segoe UI", Font.PLAIN, 13));
                 cell.setForeground(TEXT_DARK);
 
-                if (column == 0 || column == 2 || column == 4) {
+                if (column == 0 || column == 2) {
                     cell.setHorizontalAlignment(SwingConstants.CENTER);
                 } else if (column == 3) {
                     cell.setHorizontalAlignment(SwingConstants.RIGHT);
+                } else if (column == 4) {
+                    pillFill = getStatusColor(text);
+                    statusLabel = text;
+                    cell.setText("");
                 } else {
                     cell.setHorizontalAlignment(SwingConstants.LEFT);
-                }
-
-                if (column == 4) {
-                    cell.setFont(new Font("Segoe UI", Font.BOLD, 11));
-                    if (isOrdersTable) {
-                        if ("Pending".equalsIgnoreCase(text)) {
-                            pillFill = new Color(254, 243, 199);
-                            cell.setForeground(new Color(180, 83, 9));
-                        } else if ("Preparing".equalsIgnoreCase(text)) {
-                            pillFill = new Color(219, 234, 254);
-                            cell.setForeground(new Color(29, 78, 216));
-                        } else if ("Ready".equalsIgnoreCase(text)) {
-                            pillFill = new Color(204, 251, 241);
-                            cell.setForeground(new Color(15, 118, 110));
-                        } else if ("Completed".equalsIgnoreCase(text)) {
-                            pillFill = new Color(220, 252, 231);
-                            cell.setForeground(new Color(21, 128, 61));
-                        }
-                    } else {
-                        if ("Yes".equalsIgnoreCase(text) || "Available".equalsIgnoreCase(text)) {
-                            pillFill = new Color(220, 252, 231);
-                            cell.setForeground(new Color(21, 128, 61));
-                        } else {
-                            pillFill = new Color(254, 226, 226);
-                            cell.setForeground(new Color(185, 28, 28));
-                        }
-                    }
                 }
 
                 return cell;
@@ -458,18 +559,35 @@ public class AdminView extends JFrame {
                 if (pillFill != null) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
                     g2.setColor(getBackground());
                     g2.fillRect(0, 0, getWidth(), getHeight());
-                    int pillW = Math.min(getWidth() - 16, 88);
-                    int pillH = 22;
+
+                    int pillW = Math.min(getWidth() - 16, 114);
+                    int pillH = 26;
                     int px = (getWidth() - pillW) / 2;
                     int py = (getHeight() - pillH) / 2;
+
                     g2.setColor(pillFill);
-                    g2.fillRoundRect(px, py, pillW, pillH, 11, 11);
+                    g2.fillRoundRect(px, py, pillW, pillH, 13, 13);
+
+                    g2.setFont(new Font("Segoe UI", Font.BOLD, 12));
+                    g2.setColor(Color.WHITE);
+                    FontMetrics fm = g2.getFontMetrics();
+                    int textW = fm.stringWidth(statusLabel);
+                    int totalW = textW + 13;
+                    int startX = px + (pillW - totalW) / 2;
+                    int textY = py + (pillH - fm.getHeight()) / 2 + fm.getAscent();
+                    g2.drawString(statusLabel, startX, textY);
+
+                    int cx = startX + textW + 6;
+                    int cy = py + pillH / 2 - 2;
+                    g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g2.drawLine(cx, cy, cx + 3, cy + 3);
+                    g2.drawLine(cx + 3, cy + 3, cx + 6, cy);
+
                     g2.dispose();
-                    setOpaque(false);
-                    super.paintComponent(g);
-                    setOpaque(true);
                 } else {
                     super.paintComponent(g);
                 }
@@ -479,6 +597,127 @@ public class AdminView extends JFrame {
         for (int i = 0; i < table.getColumnCount(); i++) {
             table.getColumnModel().getColumn(i).setCellRenderer(cellRenderer);
         }
+    }
+
+    private void styleMenuTable(JTable table) {
+        table.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        table.setForeground(TEXT_DARK);
+        table.setRowHeight(46);
+        table.setShowHorizontalLines(true);
+        table.setShowVerticalLines(false);
+        table.setGridColor(new Color(226, 232, 240));
+        table.setIntercellSpacing(new Dimension(0, 1));
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.setSelectionBackground(ROW_SELECT);
+        table.setSelectionForeground(TEXT_DARK);
+
+        JTableHeader header = table.getTableHeader();
+        header.setBackground(PRIMARY_NAVY);
+        header.setForeground(Color.WHITE);
+        header.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        header.setPreferredSize(new Dimension(header.getPreferredSize().width, 34));
+        header.setReorderingAllowed(false);
+
+        DefaultTableCellRenderer cellRenderer = new DefaultTableCellRenderer() {
+            private static final long serialVersionUID = 1L;
+            private boolean isToggleColumn = false;
+            private boolean isAvailableYes = false;
+
+            @Override
+            public Component getTableCellRendererComponent(
+                JTable tbl, Object value, boolean isSelected, boolean hasFocus, int row, int column
+            ) {
+                JLabel cell = (JLabel) super.getTableCellRendererComponent(
+                    tbl, value, isSelected, hasFocus, row, column
+                );
+                cell.setBorder(new EmptyBorder(0, 10, 0, 10));
+                cell.setIcon(null);
+                isToggleColumn = false;
+                isAvailableYes = false;
+
+                if (!isSelected) {
+                    cell.setBackground(row % 2 == 0 ? BG_CARD : ROW_ALT);
+                }
+
+                String text = value == null ? "" : value.toString();
+                cell.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+                cell.setForeground(TEXT_DARK);
+
+                if (column == 1) {
+                    cell.setHorizontalAlignment(SwingConstants.CENTER);
+                    cell.setText("");
+                    cell.setIcon(loadThumbnail(text, 36, 36));
+                } else if (column == 0 || column == 3) {
+                    cell.setHorizontalAlignment(SwingConstants.CENTER);
+                } else if (column == 4) {
+                    cell.setHorizontalAlignment(SwingConstants.RIGHT);
+                } else if (column == 5) {
+                    isToggleColumn = true;
+                    isAvailableYes = "Yes".equalsIgnoreCase(text) || "Available".equalsIgnoreCase(text);
+                    cell.setText("");
+                } else {
+                    cell.setHorizontalAlignment(SwingConstants.LEFT);
+                }
+
+                return cell;
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (isToggleColumn) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+                    g2.setColor(getBackground());
+                    g2.fillRect(0, 0, getWidth(), getHeight());
+
+                    int pillW = 68;
+                    int pillH = 26;
+                    int px = (getWidth() - pillW) / 2;
+                    int py = (getHeight() - pillH) / 2;
+
+                    g2.setColor(isAvailableYes ? BTN_GREEN : BTN_RED);
+                    g2.fillRoundRect(px, py, pillW, pillH, pillH, pillH);
+
+                    g2.setFont(new Font("Segoe UI", Font.BOLD, 11));
+                    g2.setColor(Color.WHITE);
+                    FontMetrics fm = g2.getFontMetrics();
+                    int textY = py + (pillH - fm.getHeight()) / 2 + fm.getAscent();
+
+                    int knobSize = 18;
+                    int knobY = py + (pillH - knobSize) / 2;
+
+                    if (isAvailableYes) {
+                        g2.drawString("Yes", px + 11, textY);
+                        g2.fillOval(px + pillW - knobSize - 4, knobY, knobSize, knobSize);
+                    } else {
+                        g2.fillOval(px + 4, knobY, knobSize, knobSize);
+                        g2.drawString("No", px + 29, textY);
+                    }
+
+                    g2.dispose();
+                } else {
+                    super.paintComponent(g);
+                }
+            }
+        };
+
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            table.getColumnModel().getColumn(i).setCellRenderer(cellRenderer);
+        }
+    }
+
+    private Icon loadThumbnail(String path, int width, int height) {
+        if (path != null && !path.isBlank()) {
+            File file = new File(path);
+            if (file.exists()) {
+                ImageIcon raw = new ImageIcon(path);
+                Image scaled = raw.getImage().getScaledInstance(width, height, Image.SCALE_SMOOTH);
+                return new ImageIcon(scaled);
+            }
+        }
+        return createVectorIcon("PHOTO_PLACEHOLDER", width, TEXT_MUTED);
     }
 
     private Icon createVectorIcon(String type, int size, Color color) {
@@ -519,36 +758,30 @@ public class AdminView extends JFrame {
                     g2.drawArc(3, 3, 10, 10, 35, 290);
                     g2.drawLine(11, 2, 13, 5);
                     g2.drawLine(13, 5, 10, 6);
-                } else if ("CLOCK".equals(type)) {
-                    g2.drawOval(2, 2, 11, 11);
-                    g2.drawLine(7, 5, 7, 8);
-                    g2.drawLine(7, 8, 10, 9);
-                } else if ("PREPARING".equals(type)) {
-                    g2.drawLine(4, 4, 8, 8);
-                    g2.drawLine(4, 12, 8, 8);
-                    g2.drawLine(9, 4, 13, 8);
-                    g2.drawLine(9, 12, 13, 8);
-                } else if ("BELL".equals(type)) {
-                    g2.drawArc(4, 3, 7, 9, 0, 180);
-                    g2.drawLine(4, 7, 3, 11);
-                    g2.drawLine(11, 7, 12, 11);
-                    g2.drawLine(2, 11, 13, 11);
-                    g2.drawLine(7, 13, 8, 13);
-                } else if ("CHECK".equals(type)) {
-                    g2.drawLine(3, 8, 6, 11);
-                    g2.drawLine(6, 11, 13, 4);
                 } else if ("PLUS".equals(type)) {
                     g2.drawLine(8, 3, 8, 12);
                     g2.drawLine(3, 8, 12, 8);
-                } else if ("TOGGLE".equals(type)) {
-                    g2.drawRoundRect(2, 4, 12, 7, 7, 7);
-                    g2.fillOval(9, 6, 3, 3);
+                } else if ("CAMERA".equals(type)) {
+                    g2.drawRoundRect(2, 4, 12, 9, 2, 2);
+                    g2.drawOval(6, 6, 4, 4);
+                    g2.drawLine(5, 4, 6, 2);
+                    g2.drawLine(6, 2, 10, 2);
+                    g2.drawLine(10, 2, 11, 4);
                 } else if ("TRASH".equals(type)) {
                     g2.drawLine(3, 4, 12, 4);
                     g2.drawLine(6, 2, 9, 2);
                     g2.drawRoundRect(4, 4, 7, 9, 1, 1);
                     g2.drawLine(6, 7, 6, 10);
                     g2.drawLine(9, 7, 9, 10);
+                } else if ("PHOTO_PLACEHOLDER".equals(type)) {
+                    g2.setColor(new Color(226, 232, 240));
+                    g2.fillRoundRect(1, 1, size - 2, size - 2, 8, 8);
+                    g2.setColor(color);
+                    g2.drawRoundRect(9, 11, size - 18, size - 20, 3, 3);
+                    g2.fillOval(13, 14, 3, 3);
+                    g2.drawLine(11, size - 12, 17, 19);
+                    g2.drawLine(17, 19, 21, 23);
+                    g2.drawLine(21, 23, 25, 17);
                 }
 
                 g2.dispose();
@@ -586,6 +819,10 @@ public class AdminView extends JFrame {
         }
     }
 
+    public void setSelectedPhotoLabel(String text) {
+        photoFileLabel.setText(text == null || text.isEmpty() ? "No photo" : text);
+    }
+
     public JButton getViewOrdersButton() {
         return viewOrdersBtn;
     }
@@ -610,22 +847,6 @@ public class AdminView extends JFrame {
         return refreshBtn;
     }
 
-    public JButton getPendingButton() {
-        return pendingBtn;
-    }
-
-    public JButton getPreparingButton() {
-        return preparingBtn;
-    }
-
-    public JButton getReadyButton() {
-        return readyBtn;
-    }
-
-    public JButton getCompletedButton() {
-        return completedBtn;
-    }
-
     public DefaultTableModel getMenuModel() {
         return menuModel;
     }
@@ -646,12 +867,16 @@ public class AdminView extends JFrame {
         return priceField;
     }
 
+    public JButton getChoosePhotoButton() {
+        return choosePhotoBtn;
+    }
+
     public JButton getAddButton() {
         return addBtn;
     }
 
-    public JButton getToggleButton() {
-        return toggleBtn;
+    public JButton getUpdatePhotoButton() {
+        return updatePhotoBtn;
     }
 
     public JButton getDeleteButton() {
